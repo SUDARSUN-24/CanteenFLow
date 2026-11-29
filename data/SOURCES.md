@@ -9,7 +9,7 @@ data (`src/seed.js`) is tagged with one of three labels:
 | **unverified** | Found on a public third-party page (Wongnai, Facebook, Tripadvisor) or an old document. It may be out of date and has not been confirmed with the university or the shop. |
 | **demo data** | Invented for the demo because no public source was found. Never presented as fact. |
 
-> CanteenFlow is a student course project (Agile course, team Dagabaaz Re). It is not
+> CanteenFlow is a student course project (Agile course). It is not
 > connected to any shop and no real order is sent to anyone.
 
 ## Campus

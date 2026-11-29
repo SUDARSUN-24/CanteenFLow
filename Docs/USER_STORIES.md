@@ -1,6 +1,6 @@
 # CanteenFlow: Sprint 2 User Stories (cancellation and vendor protection)
 
-Story numbers match the team's Trello board (US-16 to US-20).
+Story numbers match the project's Trello board (US-16 to US-20).
 
 These stories add order cancellation and protect stall vendors from orders that
 are never collected. They build on the Sprint 1 stories (US-01, US-02, US-04, US-05)

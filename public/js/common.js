@@ -241,13 +241,13 @@
     header.querySelector('.map-icon').innerHTML = ICON_MAP;
 
     const demoBar = el('div', { class: 'demo-bar' },
-      el('span', {}, 'Student course project demo · team Dagabaaz Re · no order is sent to a real shop'));
+      el('span', {}, 'Student course project demo · no order is sent to a real shop'));
 
     document.body.prepend(demoBar, header);
 
     const footer = el('footer', {},
       el('div', { class: 'wrap' },
-        el('p', {}, el('strong', {}, 'CanteenFlow'), ' · Sprint 1 and 2 demo for the Agile course · team Dagabaaz Re.'),
+        el('p', {}, el('strong', {}, 'CanteenFlow'), ' · Sprint 1 and 2 demo for the Agile course · built by Sudasun.'),
         el('p', {}, 'Stall names and buildings come from public sources. Prices, prep times, pickup slots and Sold Out states are demo data. ',
           el('a', { href: 'https://github.com/SUDARSUN-24/CanteenFLow/blob/main/data/SOURCES.md', target: '_blank', rel: 'noopener' }, 'Data sources'),
           ' · ', el('a', { href: '/map' }, 'Campus map'),

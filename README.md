@@ -4,7 +4,7 @@ CanteenFlow is a campus food pre-order and pickup website for **Siam University,
 Students find a stall, choose available food, check their order and place it for a pickup
 time, so they can collect their food without waiting in a long queue. They pay at the stall.
 
-> **Student course project demo** (Agile course, team **Dagabaaz Re**). It is not a real
+> **Student course project demo** (Agile course). It is not a real
 > business and no order is sent to any shop.
 
 **Live demo:** https://canteenflow-three.vercel.app
@@ -15,7 +15,6 @@ time, so they can collect their food without waiting in a long queue. They pay a
 |---|---|
 | Student name | Sudasun |
 | Student ID | 6605142003 |
-| Team | Dagabaaz Re |
 | Course | Agile (Sprint 1 and 2 demo) |
 | Last updated | 27 November 2026 |
 

@@ -1,7 +1,7 @@
 {
   "name": "canteenflow",
   "version": "1.0.0",
-  "description": "CanteenFlow: campus food pre-order and pickup demo for Siam University (Agile course project, team Dagabaaz Re).",
+  "description": "CanteenFlow: campus food pre-order and pickup demo for Siam University (Agile course project).",
   "private": true,
   "main": "server.js",
   "scripts": {

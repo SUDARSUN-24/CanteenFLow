@@ -1,6 +1,6 @@
 // Kitchen screen rules shared by the browser and the tests: which column a
-// ticket goes in, its timer and colour, its tags (Pre-order, Large order,
-// Late) and the cooking order. Every number comes from src/config.js
+// ticket goes in, its timer and colour, its tags (Late, Awaiting payment,
+// Pre-order, Large order, Paid / Pay at counter) and the cooking order. Every number comes from src/config.js
 // (passed in as `rules`, the same object /api/config returns).
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./schedule'));
@@ -43,6 +43,9 @@
     // A pre-order waits until its cooking time; a New one shows "Starts in …".
     const waiting = cooking && isPreorder && now < cookStart;
     const isLate = cooking && now >= pickup;
+    // PromptPay (demo) not paid yet: the kitchen cannot start it (src/orders.js checks this too).
+    const pay = Schedule.paymentState(order, clock);
+    const awaitingPayment = status === 'RECEIVED' && pay.awaiting;
 
     // The timer: time waiting since placed (or since a pre-order's cooking time).
     const from = isPreorder ? cookStart : placed;
@@ -61,13 +64,17 @@
     if (isLate) tags.push({ kind: 'late', text: `Late · pickup ${order.pickupStart}` });
     if (isPreorder) tags.push({ kind: 'preorder', text: `Pre-order for ${order.pickupStart}` });
     if (isLarge) tags.push({ kind: 'large', text: `Large order · ${itemCount} items` });
+    if (awaitingPayment) tags.push({ kind: 'unpaid', text: 'Awaiting PromptPay payment' });
+    else if (pay.paid) tags.push({ kind: 'paid', text: pay.method === 'PROMPTPAY' ? 'Paid · PromptPay' : 'Paid' });
+    else tags.push({ kind: 'counter', text: `Collect ฿${Number(order.total || 0).toLocaleString('en-US')} at counter` });
 
-    // Cooking order: late first, then large orders, then the rest; pre-orders
-    // that are not due yet go last. Inside a tier: earliest cooking time, then earliest placed.
-    const tier = waiting ? 3 : isLate ? 0 : isLarge ? 1 : 2;
+    // Cooking order: late first, then large orders, then the rest; orders waiting
+    // for payment, then pre-orders that are not due yet, go last.
+    // Inside a tier: earliest cooking time, then earliest placed.
+    const tier = waiting ? 4 : awaitingPayment ? 3 : isLate ? 0 : isLarge ? 1 : 2;
 
     return {
-      column, action: NEXT_ACTION[status] || null, itemCount, isPreorder, isLarge, isLate, waiting,
+      column, action: NEXT_ACTION[status] || null, itemCount, isPreorder, isLarge, isLate, waiting, awaitingPayment, payment: pay,
       cookStart, cookStartText: toHHMM(((cookStart % 1440) + 1440) % 1440),
       elapsedSeconds, startsInSeconds, readySeconds, level, tags, tier,
     };

@@ -2,9 +2,12 @@
 (function () {
   const { api, el, store, toast, myOrders, rules } = CF;
   let studentIdDigits = null; // from /api/config (src/config.js)
+  let payWindow = null;
   rules().then((r) => {
     if (!r) return;
     studentIdDigits = r.STUDENT_ID_DIGITS;
+    payWindow = r.PAYMENT_WINDOW_MINUTES;
+    updatePayment();
     const hint = document.getElementById('studentId-hint');
     if (hint) hint.textContent = `Demo: any ${r.STUDENT_ID_DIGITS} digits. Used to trace your order and apply the order limits.`;
   });
@@ -49,7 +52,7 @@
         el('p', { class: 'muted' }, 'Add food from a stall before you can continue.'),
         el('a', { class: 'btn', href: '/' }, 'Browse stalls')));
       totalEl.textContent = Cart.baht(0);
-      updatePlaceButton();
+      updatePayment();
       return;
     }
     document.getElementById('sum-stall').replaceChildren('From ', el('strong', {}, cart.stallName), stall ? ` · ${stall.area}` : '');
@@ -78,7 +81,7 @@
       const row = document.getElementById('total-row');
       row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash');
     }
-    updatePlaceButton();
+    updatePayment();
   }
 
   function setQty(itemId, qty) {
@@ -170,6 +173,23 @@
     document.getElementById('step-details').className = filled ? 'done' : selectedSlot ? 'current' : '';
   }
 
+  // ---------- 4. payment ----------
+  const paymentMethod = () => (form.querySelector('input[name="paymentMethod"]:checked') || {}).value || 'COUNTER';
+
+  function updatePayment() {
+    const total = Cart.baht(Cart.total(store.load()));
+    document.getElementById('pay-counter-text').textContent = `Pay ${total} when you collect.`;
+    const help = document.getElementById('pay-help');
+    help.replaceChildren(el('span', { 'aria-hidden': 'true' }, paymentMethod() === 'PROMPTPAY' ? '📱' : '💵'), el('span', {},
+      paymentMethod() === 'PROMPTPAY'
+        ? `Next you will see a QR code for ${total}. The stall starts cooking once it is paid. ` +
+          `If you do not pay within ${payWindow || 10} minutes, the order becomes pay at the counter. ` +
+          'Demo only: you press "Simulate payment" instead of paying.'
+        : `Pay ${total} at the stall when you collect your food.`));
+    updatePlaceButton();
+  }
+  form.querySelectorAll('input[name="paymentMethod"]').forEach((r) => r.addEventListener('change', updatePayment));
+
   function updatePlaceButton() {
     const cart = store.load();
     let reason = '';
@@ -177,7 +197,8 @@
     else if (stall && !stall.acceptsOrders) reason = `${stall.name} is not taking orders right now.`;
     else if (stall && problems(cart).length) reason = 'Remove the Sold Out item first.';
     placeBtn.disabled = Boolean(reason) || submitting;
-    why.textContent = reason || (cart.items.length ? `Total ${Cart.baht(Cart.total(cart))} · pay at the stall` : '');
+    const how = paymentMethod() === 'PROMPTPAY' ? 'PromptPay (demo)' : 'pay at the stall';
+    why.textContent = reason || (cart.items.length ? `Total ${Cart.baht(Cart.total(cart))} · ${how}` : '');
   }
 
   function token() {
@@ -219,6 +240,7 @@
         pickupSlotId: selectedSlot,
         customer: details,
         note: document.getElementById('note').value,
+        paymentMethod: paymentMethod(),
       },
     });
     submitting = false;

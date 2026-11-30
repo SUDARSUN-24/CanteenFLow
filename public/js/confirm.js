@@ -76,6 +76,84 @@
     ui.alertCard.replaceChildren(el('div', {}, el('strong', {}, title), el('p', { class: 'muted' }, text)), action);
   }
 
+  // ---------- payment: PromptPay (demo) or pay at the counter ----------
+  let payKey = '';
+  let payBusy = false;
+
+  /** The QR code as an <svg>. DEMO: it holds plain text, not a real PromptPay code, so a bank app cannot pay it. */
+  function qrSvg() {
+    const box = el('div', { class: 'pay-qr', role: 'img', 'aria-label': `Demo QR code for ${Cart.baht(order.total)}` });
+    if (typeof qrcode !== 'function') return box;
+    const qr = qrcode(0, 'M');
+    qr.addData(`CANTEENFLOW DEMO - NOT A REAL PROMPTPAY CODE\nOrder ${order.orderNumber}\nAmount ${order.total} THB`);
+    qr.make();
+    box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
+    return box;
+  }
+
+  async function payRequest(path, success) {
+    if (payBusy) return;
+    payBusy = true;
+    payKey = ''; // redraw with the buttons disabled
+    renderPayment();
+    const { ok, data } = await api(`/api/orders/${encodeURIComponent(order.orderNumber)}/${path}`, { method: 'POST', body: {} });
+    payBusy = false;
+    if (ok && data.order) {
+      myOrders.update(data.order);
+      order = myOrders.find(order.orderNumber) || data.order;
+      toast(success);
+    } else {
+      toast((data && data.error) || 'That did not work. Check your connection and try again.', 'error');
+      await sync();
+    }
+    payKey = '';
+    renderPayment();
+    tick();
+  }
+
+  /** Draws the payment card when the payment state changes; the countdown is updated every second. */
+  function renderPayment() {
+    const p = Schedule.paymentState(order, clock.read());
+    const final = Schedule.orderStatus(order, clock.read()).final;
+    ui.steps.lastChild.textContent = p.paid ? 'Collect' : 'Collect & pay';
+    const key = `${p.method}|${p.paid}|${p.awaiting}|${p.expired}|${final}|${payBusy}`;
+    if (key === payKey) {
+      if (p.awaiting && ui.payLeft) ui.payLeft.textContent = Schedule.formatCountdown(p.secondsLeft);
+      return;
+    }
+    payKey = key;
+    ui.payLeft = null;
+    const card = ui.payCard;
+    card.className = 'panel pay-card';
+    if (p.paid) {
+      card.classList.add('is-paid');
+      card.replaceChildren(el('strong', {}, `✅ Paid ${Cart.baht(order.total)}`),
+        el('p', { class: 'muted' }, `${order.paymentMethod === 'PROMPTPAY' ? 'By PromptPay (demo)' : 'At the counter'}${order.paidAt ? ` at ${order.paidAt.slice(11)}` : ''}. Nothing more to pay.`));
+    } else if (final) {
+      card.replaceChildren(el('strong', {}, 'Nothing to pay'), el('p', { class: 'muted' }, 'This order is closed and was not paid.'));
+    } else if (p.awaiting) {
+      ui.payLeft = el('strong', { class: 'pay-left' }, Schedule.formatCountdown(p.secondsLeft));
+      card.classList.add('is-awaiting');
+      card.replaceChildren(
+        el('div', { class: 'pay-head' },
+          el('strong', {}, `Pay ${Cart.baht(order.total)} with PromptPay`), el('span', { class: 'demo-chip' }, 'Demo')),
+        el('p', { class: 'muted' }, 'The stall starts cooking once your payment arrives.'),
+        qrSvg(),
+        el('p', { class: 'pay-expiry' }, 'QR code expires in ', ui.payLeft),
+        el('p', { class: 'sim-note' }, 'Demo: this is not a real PromptPay QR code and no money moves. Press "Simulate payment" to pretend you paid.'),
+        el('div', { class: 'pay-actions' },
+          el('button', { class: 'btn', type: 'button', disabled: payBusy, onclick: () => payRequest('pay', 'Payment received (demo). The stall can start your order.') },
+            payBusy ? 'Please wait…' : 'Simulate payment'),
+          el('button', { class: 'btn btn-ghost', type: 'button', disabled: payBusy, onclick: () => payRequest('pay-at-counter', 'OK: pay at the counter when you collect.') },
+            'Pay at the counter instead')));
+    } else {
+      card.replaceChildren(el('strong', {}, `💵 Pay ${Cart.baht(order.total)} at the counter`),
+        el('p', { class: 'muted' }, p.expired
+          ? 'The QR code expired, so this order is now pay at the counter. The stall can start it.'
+          : 'Pay at the stall when you collect your food.'));
+    }
+  }
+
   // ---------- page ----------
   function render() {
     // SVG needs the SVG namespace, so build the ring with innerHTML.
@@ -119,6 +197,7 @@
       ui.steps);
 
     ui.alertCard = el('section', { class: 'panel alert-card', 'aria-live': 'polite' });
+    ui.payCard = el('section', { class: 'panel pay-card', 'aria-label': 'Payment' });
 
     const items = el('div', {}, order.items.map((i) => el('div', { class: 'line', style: 'grid-template-columns:1fr auto' },
       el('div', {}, el('div', { class: 'line-name' }, `${i.quantity} × ${i.name}`), el('div', { class: 'line-unit' }, `${Cart.baht(i.unitPrice)} each`)),
@@ -136,7 +215,6 @@
         order.note ? el('dt', {}, 'Note') : null, order.note ? el('dd', {}, order.note) : null),
       el('h3', {}, 'Items'), items,
       el('div', { class: 'total-row' }, el('span', {}, 'Total'), el('span', {}, Cart.baht(order.total))),
-      el('p', { class: 'pay-note' }, el('span', { 'aria-hidden': 'true' }, '💵'), el('span', {}, `Pay ${Cart.baht(order.total)} at the stall when you collect.`)),
       el('p', { class: 'sim-note' }, 'The stall updates the status on its kitchen screen: Received → Preparing → Ready → Collected. This page updates by itself. You can cancel in My orders until the stall starts preparing.'));
 
     // The "Ready" banner stays at the top of the screen until closed.
@@ -151,8 +229,9 @@
 
     root.replaceChildren(
       el('a', { class: 'back', href: '/' }, '← Order something else'),
-      el('div', { class: 'confirm-layout' }, ui.hero, el('div', {}, ui.alertCard, details,
+      el('div', { class: 'confirm-layout' }, ui.hero, el('div', {}, ui.payCard, ui.alertCard, details,
         el('a', { class: 'btn btn-ghost btn-block', href: '/orders' }, 'My orders'))));
+    renderPayment();
     renderAlertCard();
     if (isNew) { confetti(ui.hero); toast('Order placed · status Received'); }
   }
@@ -202,7 +281,9 @@
       const left = Schedule.formatCountdown(st.secondsToReady);
       ui.big.textContent = left;
       ui.small.textContent = 'until ready';
-      ui.headline.textContent = st.status === 'RECEIVED'
+      ui.headline.textContent = st.status === 'RECEIVED' && Schedule.paymentState(order, clock.read()).awaiting
+        ? 'Pay with PromptPay below so the stall can start your order.'
+        : st.status === 'RECEIVED'
         ? 'Waiting for the stall to accept your order. You can still cancel it in My orders.'
         : `The stall is preparing your food now. Pickup from ${order.pickupStart}.`;
       ui.timer.setAttribute('aria-label', `Ready in ${left}`);
@@ -215,6 +296,7 @@
     }
     ui.banner.hidden = st.status !== 'READY' || bannerClosed;
     lastStatus = st.status;
+    renderPayment();
   }
 
   /** Look the order up on the server (the stall changes its status there). */

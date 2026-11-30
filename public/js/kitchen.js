@@ -133,7 +133,7 @@
     return { node, refs, sig: '', tagSig: '' };
   }
 
-  const cardSig = (o) => [o.storedStatus, o.note, o.customerName, ...o.items.map((i) => `${i.quantity}${i.name}`)].join('|');
+  const cardSig = (o) => [o.storedStatus, o.note, o.customerName, o.pickupCode, ...o.items.map((i) => `${i.quantity}${i.name}`)].join('|');
 
   function updateCard(card, o, t) {
     const { refs } = card;
@@ -160,9 +160,9 @@
     }
 
     const busy = pending.has(o.orderNumber);
-    const label = busy ? 'Saving…' : t.action === 'accept' && t.waiting ? 'Start early' : ACTION_TEXT[t.action];
+    const label = busy ? 'Saving…' : t.awaitingPayment ? 'Waiting for payment' : t.action === 'accept' && t.waiting ? 'Start early' : ACTION_TEXT[t.action];
     if (refs.button.textContent !== label) refs.button.textContent = label;
-    refs.button.disabled = busy;
+    refs.button.disabled = busy || t.awaitingPayment;
     refs.button.className = `kds-action kds-action-${t.action}`;
   }
 
@@ -292,7 +292,8 @@
     $('k-alert').replaceChildren();
     $('k-legend').textContent = `Timer turns yellow after ${rules.KDS_WARN_MINUTES} min and red after ${rules.KDS_LATE_MINUTES} min. ` +
       `Order of cooking: late first, then large orders (${rules.LARGE_ORDER_ITEMS}+ items), then by cooking time. ` +
-      `Pre-orders wait until their cooking time. Reject, cancel, No-show and Sold Out are on the vendor page.`;
+      `Pre-orders wait until their cooking time. A PromptPay order can start once it is paid; if the QR code expires (${rules.PAYMENT_WINDOW_MINUTES} min) it becomes pay at the counter. ` +
+      'Reject, cancel, No-show and Sold Out are on the vendor page.';
     tickBar();
     keepAwake();
     stop();

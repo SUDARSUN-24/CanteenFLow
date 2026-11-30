@@ -13,6 +13,7 @@ const MAX_QTY = 20;
 const TOKEN_RE = /^[A-Za-z0-9-]{16,64}$/;
 const STUDENT_ID_RE = new RegExp(`^\\d{${config.STUDENT_ID_DIGITS}}$`);
 const PHONE_RE = /^[0-9+\-() ]{7,20}$/;
+const PAYMENT_METHODS = ['COUNTER', 'PROMPTPAY'];
 
 /** Statuses of an order that is still going: it counts toward the per-student limit. */
 const ACTIVE_STATUSES = ['RECEIVED', 'PREPARING', 'READY'];
@@ -63,7 +64,10 @@ function validateShape(body) {
     seen.add(it?.menuItemId);
   }
   if (body.pickupSlotId == null || body.pickupSlotId === '') fields.pickupSlotId = 'Choose a pickup time.';
-  return { fields, rawItems };
+  // Older pages send no payment method: that means pay at the counter, as before.
+  const paymentMethod = body.paymentMethod == null || body.paymentMethod === '' ? 'COUNTER' : String(body.paymentMethod);
+  if (!PAYMENT_METHODS.includes(paymentMethod)) fields.paymentMethod = 'Choose PromptPay or pay at the counter.';
+  return { fields, rawItems, paymentMethod };
 }
 
 /** Short, hard-to-guess public order number, e.g. CF-7K3QXM. */
@@ -104,11 +108,16 @@ async function toOrder(db, o, clock) {
     pickupStart: o.start_time,
     pickupEnd: o.end_time,
     stall: { id: Number(o.stall_id), name: o.stall_name, nameTh: o.stall_name_th, area: o.stall_area },
+    paymentMethod: o.payment_method || 'COUNTER',
+    paymentStatus: o.payment_status || 'UNPAID',
+    paidAt: o.paid_at || null,
+    paymentDueMinutes: o.payment_due_minutes == null ? null : Number(o.payment_due_minutes),
     items: items.map((i) => ({
       name: i.name, quantity: Number(i.quantity), unitPrice: Number(i.unit_price), lineTotal: Number(i.quantity) * Number(i.unit_price),
     })),
   };
   order.status = Schedule.orderStatus(order, clock).status;
+  order.payment = Schedule.paymentState(order, clock);
   return order;
 }
 
@@ -136,7 +145,7 @@ async function getOrder(db, orderNumber, clock) {
 async function placeOrder(db, body = {}, clock) {
   const token = String(body.submissionToken ?? '');
   if (!TOKEN_RE.test(token)) throw new OrderError(400, 'Missing or invalid submission token.');
-  const { fields, rawItems } = validateShape(body);
+  const { fields, rawItems, paymentMethod } = validateShape(body);
 
   const result = await db.write(async (tx) => {
     // Duplicate check: the same token means the same press of Place Order
@@ -203,10 +212,12 @@ async function placeOrder(db, body = {}, clock) {
     const code = await newPickupCode(tx, stall.id, clock.date);
     const { lastInsertRowid } = await tx.run(`INSERT INTO orders
       (order_number, submission_token, stall_id, pickup_slot_id, order_date, placed_minutes, prep_minutes,
-       customer_name, student_id, phone, note, status, status_changed_at, total_amount, pickup_code)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'RECEIVED', ?, ?, ?)`, [
+       customer_name, student_id, phone, note, status, status_changed_at, total_amount, pickup_code,
+       payment_method, payment_due_minutes)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'RECEIVED', ?, ?, ?, ?, ?)`, [
       number, token, stall.id, slot.id, clock.date, clock.minutes, stall.prepMinutes,
-      String(c.name).trim(), studentId, String(c.phone).trim(), note, stamp(clock), total, code]);
+      String(c.name).trim(), studentId, String(c.phone).trim(), note, stamp(clock), total, code,
+      paymentMethod, paymentMethod === 'PROMPTPAY' ? clock.minutes + config.PAYMENT_WINDOW_MINUTES : null]);
     for (const l of lines) {
       await tx.run('INSERT INTO order_items (order_id, menu_item_id, name, quantity, unit_price) VALUES (?, ?, ?, ?, ?)',
         [lastInsertRowid, Number(l.item.menu_item_id), l.item.name, l.quantity, Number(l.item.price)]);
@@ -283,7 +294,8 @@ async function vendorAction(db, stallId, orderNumber, action, reasonRaw, clock) 
     }
   }
   await db.write(async (tx) => {
-    const o = await tx.get(`SELECT o.order_id, o.status, o.cancelled_by, o.order_date, p.end_time FROM orders o
+    const o = await tx.get(`SELECT o.order_id, o.status, o.cancelled_by, o.order_date, o.payment_method, o.payment_status,
+        o.payment_due_minutes, p.end_time FROM orders o
       JOIN pickup_slots p ON p.pickup_slot_id = o.pickup_slot_id
       WHERE o.order_number = ? AND o.stall_id = ?`, [orderNumber, stallId]);
     if (!o) throw new OrderError(404, 'Order not found.');
@@ -295,6 +307,9 @@ async function vendorAction(db, stallId, orderNumber, action, reasonRaw, clock) 
       const now = o.status === 'CANCELLED' ? 'Cancelled' : o.status === 'NO_SHOW' ? 'No-show' : o.status.charAt(0) + o.status.slice(1).toLowerCase();
       throw new OrderError(409, `Cannot ${rule.label.toLowerCase()} this order: it is ${now}.`, {}, 'BAD_TRANSITION');
     }
+    if (action === 'accept' && Schedule.paymentState(paymentFields(o), clock).awaiting) {
+      throw new OrderError(409, "Waiting for the student's PromptPay payment. Start it once it is paid, or when the QR code expires (then it is pay at the counter).", {}, 'AWAITING_PAYMENT');
+    }
     if (rule.afterWindow) {
       const ended = o.order_date < clock.date || (o.order_date === clock.date && clock.minutes >= Schedule.toMin(o.end_time));
       if (!ended) throw new OrderError(409, `A No-show can be marked only after the pickup window ends (${o.end_time}).`, {}, 'TOO_EARLY');
@@ -304,6 +319,49 @@ async function vendorAction(db, stallId, orderNumber, action, reasonRaw, clock) 
       WHERE order_id = ? AND status IN (${inList(rule.from)})`,
     [rule.to, stamp(clock), cancelledByVendor ? 'vendor' : null, rule.reason ? reason : null, o.order_id]);
     if (!r.changes) throw new OrderError(409, 'The order changed at the same moment. Refresh and try again.');
+    // Picked up and not paid yet: it was paid at the counter just now.
+    if (action === 'collected') {
+      await tx.run(`UPDATE orders SET payment_status = 'PAID', payment_method = 'COUNTER', paid_at = ?
+        WHERE order_id = ? AND payment_status = 'UNPAID'`, [stamp(clock), o.order_id]);
+    }
+  });
+  return getOrder(db, orderNumber, clock);
+}
+
+/** Database row -> the fields Schedule.paymentState() reads. */
+const paymentFields = (r) => ({
+  paymentMethod: r.payment_method, paymentStatus: r.payment_status, status: r.status, date: r.order_date,
+  paymentDueMinutes: r.payment_due_minutes == null ? null : Number(r.payment_due_minutes),
+});
+
+/**
+ * DEMO ONLY: "Simulate payment" on the PromptPay page marks the order paid.
+ * There is no real payment provider. Allowed while the QR code is valid and the
+ * order is still going. Paying twice is harmless.
+ */
+async function payOrder(db, orderNumber, clock) {
+  await db.write(async (tx) => {
+    const o = await tx.get('SELECT order_id, status, order_date, payment_method, payment_status, payment_due_minutes FROM orders WHERE order_number = ?', [orderNumber]);
+    if (!o) throw new OrderError(404, 'Order not found.');
+    if (o.payment_status === 'PAID') return; // double tap: already paid
+    if (Schedule.FINAL_STATUSES.includes(o.status)) throw new OrderError(409, 'This order is finished or cancelled, so there is nothing to pay.', {}, 'ORDER_CLOSED');
+    if (o.payment_method !== 'PROMPTPAY') throw new OrderError(409, 'This order is paid at the counter when you collect it.', {}, 'PAY_AT_COUNTER');
+    if (Schedule.paymentState(paymentFields(o), clock).expired) {
+      throw new OrderError(409, 'The QR code has expired. Your order is now pay at the counter: pay when you collect it.', {}, 'QR_EXPIRED');
+    }
+    await tx.run(`UPDATE orders SET payment_status = 'PAID', paid_at = ? WHERE order_id = ? AND payment_status = 'UNPAID'`, [stamp(clock), o.order_id]);
+  });
+  return getOrder(db, orderNumber, clock);
+}
+
+/** The student switches an unpaid PromptPay order to pay at the counter (the kitchen can then start it). */
+async function payAtCounter(db, orderNumber, clock) {
+  await db.write(async (tx) => {
+    const o = await tx.get('SELECT order_id, status, payment_status FROM orders WHERE order_number = ?', [orderNumber]);
+    if (!o) throw new OrderError(404, 'Order not found.');
+    if (o.payment_status === 'PAID') throw new OrderError(409, 'This order is already paid.', {}, 'ALREADY_PAID');
+    if (Schedule.FINAL_STATUSES.includes(o.status)) throw new OrderError(409, 'This order is finished or cancelled.', {}, 'ORDER_CLOSED');
+    await tx.run(`UPDATE orders SET payment_method = 'COUNTER', payment_due_minutes = NULL WHERE order_id = ?`, [o.order_id]);
   });
   return getOrder(db, orderNumber, clock);
 }
@@ -319,7 +377,8 @@ async function vendorOrders(db, stallId, clock) {
     // The vendor needs to recognise the student at pickup, not their full ID.
     order.studentIdMasked = `••••••${String(r.student_id).slice(-4)}`;
     order.phone = r.phone;
-    order.actions = Object.entries(VENDOR_ACTIONS).filter(([, a]) => a.from.includes(r.status)).map(([k]) => k);
+    order.actions = Object.entries(VENDOR_ACTIONS).filter(([k, a]) => a.from.includes(r.status)
+      && !(k === 'accept' && order.payment.awaiting)).map(([k]) => k);
     out.push(order);
   }
   return out;
@@ -335,6 +394,6 @@ async function setItemAvailability(db, stallId, itemId, available) {
 }
 
 module.exports = {
-  placeOrder, getOrder, cancelOrder, vendorAction, vendorOrders, setItemAvailability, newOrderNumber, newPickupCode, stamp,
+  placeOrder, getOrder, cancelOrder, payOrder, payAtCounter, vendorAction, vendorOrders, setItemAvailability, newOrderNumber, newPickupCode, stamp,
   validateCustomer, OrderError, MAX_QTY, VENDOR_ACTIONS, ACTIVE_STATUSES,
 };

@@ -10,6 +10,8 @@ const { demoVendorPin } = require('../src/seed');
 const { useApp } = require('./helpers');
 
 const DATE = '2026-11-24';
+/** Tag texts other than the payment tag. */
+const mainTags = (t) => t.tags.filter((x) => !['paid', 'counter', 'unpaid'].includes(x.kind)).map((x) => x.text);
 const at = (hhmm, date = DATE) => ({ minutes: S.toMin(hhmm), date, weekday: 2 });
 /** An order placed at `placed` for pickup at `pickup`, prep 10 min, with `qty` items. */
 const order = (placed, pickup, { status = 'RECEIVED', qty = 2, number = 'CF-AAAAAA', changed = null } = {}) => ({
@@ -51,7 +53,7 @@ test('pre-order: tagged, waits ("starts in") until cooking time, then its timer 
   assert.equal(before.level, 'waiting');
   assert.equal(before.startsInSeconds, 600);
   assert.equal(before.cookStartText, '11:50');
-  assert.deepEqual(before.tags.map((t) => t.text), ['Pre-order for 12:00']);
+  assert.deepEqual(mainTags(before), ['Pre-order for 12:00']);
   const due = K.ticket(o, at('11:52'), config);
   assert.equal(due.waiting, false);
   assert.equal(due.elapsedSeconds, 120, 'timer counts from the cooking time, not from 09:00');
@@ -67,7 +69,7 @@ test('large order tag from LARGE_ORDER_ITEMS; late tag once the pickup time has 
   assert.equal(K.ticket(order('11:00', '11:30', { qty: config.LARGE_ORDER_ITEMS - 1 }), c, config).isLarge, false);
   const big = K.ticket(order('11:00', '11:30', { qty: config.LARGE_ORDER_ITEMS }), c, config);
   assert.equal(big.isLarge, true);
-  assert.deepEqual(big.tags.map((t) => t.text), [`Large order · ${config.LARGE_ORDER_ITEMS} items`]);
+  assert.deepEqual(mainTags(big), [`Large order · ${config.LARGE_ORDER_ITEMS} items`]);
   const late = K.ticket(order('11:00', '11:15'), at('11:16'), config);
   assert.equal(late.isLate, true);
   assert.equal(late.tags[0].text, 'Late · pickup 11:15');
@@ -94,6 +96,21 @@ test('cooking order: late, then large, then by cooking time, then placed; pre-or
   assert.deepEqual(list.sort(K.compare).map((x) => x.order.orderNumber), ['CF-LATE', 'CF-LARGE', 'CF-EARLY', 'CF-NORMAL', 'CF-PREORD']);
 });
 
+test('payment: PromptPay not paid blocks Start and goes after due orders; paid and counter tags', () => {
+  const c = at('11:05');
+  const pp = (extra) => ({ ...order('11:03', '11:30', { number: 'CF-PAYPP1' }), paymentMethod: 'PROMPTPAY', paymentDueMinutes: S.toMin('11:03') + config.PAYMENT_WINDOW_MINUTES, total: 100, ...extra });
+  const waiting = K.ticket(pp({ paymentStatus: 'UNPAID' }), c, config);
+  assert.equal(waiting.awaitingPayment, true);
+  assert.equal(waiting.tags.at(-1).text, 'Awaiting PromptPay payment');
+  const normal = { order: order('11:04', '11:30', { number: 'CF-NORMAL' }), ticket: K.ticket(order('11:04', '11:30'), c, config) };
+  assert.deepEqual([{ order: pp(), ticket: waiting }, normal].sort(K.compare).map((x) => x.order.orderNumber), ['CF-NORMAL', 'CF-PAYPP1']);
+  assert.equal(K.ticket(pp({ paymentStatus: 'PAID' }), c, config).tags.at(-1).text, 'Paid · PromptPay');
+  // After the QR code expires it is pay at the counter and can start.
+  const expired = K.ticket(pp({ paymentStatus: 'UNPAID' }), at(S.toHHMM(S.toMin('11:03') + config.PAYMENT_WINDOW_MINUTES)), config);
+  assert.equal(expired.awaitingPayment, false);
+  assert.equal(expired.tags.at(-1).text, 'Collect ฿100 at counter');
+});
+
 test('formatElapsed shows m:ss, and h:mm:ss after an hour', () => {
   assert.equal(K.formatElapsed(0), '0:00');
   assert.equal(K.formatElapsed(125), '2:05');
@@ -116,10 +133,10 @@ test('demo orders: one of each kitchen state for the signed-in stall only', asyn
   const auth = await signIn('siam-cafe');
   const { status, body } = await ctx.post('/api/vendor/demo-orders', {}, auth);
   assert.equal(status, 201);
-  assert.equal(body.created, 6);
+  assert.equal(body.created, 7);
 
   const { body: list } = await ctx.get('/api/vendor/orders', auth);
-  assert.equal(list.orders.length, 6);
+  assert.equal(list.orders.length, 7);
   const clock = S.clockAt(ctx.clock.ms);
   const tickets = list.orders.map((o) => K.ticket(o, clock, config));
   const levels = tickets.map((t) => t.level);
@@ -127,6 +144,7 @@ test('demo orders: one of each kitchen state for the signed-in stall only', asyn
   assert.ok(tickets.some((t) => t.isLarge), 'has a large order');
   assert.ok(tickets.some((t) => t.isPreorder), 'has a pre-order');
   assert.equal(tickets.filter((t) => t.isLate).length, 1, 'only the red ticket is past its pickup time');
+  assert.equal(tickets.filter((t) => t.awaitingPayment).length, 1, 'one is waiting for its PromptPay payment');
   assert.ok(list.orders.every((o) => o.studentIdMasked.startsWith('••••••')));
 
   // Another stall's vendor sees none of them.
@@ -134,7 +152,7 @@ test('demo orders: one of each kitchen state for the signed-in stall only', asyn
   assert.equal(other.body.orders.length, 0);
 
   // They are real orders: the kitchen can move them along.
-  const fresh = list.orders.find((o) => o.storedStatus === 'RECEIVED');
+  const fresh = list.orders.find((o) => o.storedStatus === 'RECEIVED' && !o.payment.awaiting);
   const moved = await ctx.post(`/api/vendor/orders/${fresh.orderNumber}/accept`, {}, auth);
   assert.equal(moved.body.order.storedStatus, 'PREPARING');
 });

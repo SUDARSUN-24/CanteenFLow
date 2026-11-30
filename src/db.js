@@ -10,7 +10,7 @@ const { seedStatements } = require('./seed');
 // OLDEST_UPGRADABLE onwards is upgraded in place by UPGRADES below, which KEEPS
 // its orders (important for the live Turso database). Anything older, or a
 // reset, is rebuilt from the seed, which deletes old demo orders.
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 const OLDEST_UPGRADABLE = 4;
 
 const DROP = [
@@ -75,7 +75,11 @@ const SCHEMA = [
     status_changed_at TEXT,                  -- Bangkok 'YYYY-MM-DD HH:MM' of the last status change
     total_amount     INTEGER NOT NULL CHECK (total_amount > 0),
     created_at       TEXT NOT NULL DEFAULT (datetime('now')),
-    pickup_code      TEXT                    -- 4 digits shown at the counter, unique per stall per day (v5)
+    pickup_code      TEXT,                   -- 4 digits shown at the counter, unique per stall per day (v5)
+    payment_method   TEXT NOT NULL DEFAULT 'COUNTER' CHECK (payment_method IN ('COUNTER', 'PROMPTPAY')), -- v6
+    payment_status   TEXT NOT NULL DEFAULT 'UNPAID' CHECK (payment_status IN ('UNPAID', 'PAID')),      -- v6
+    paid_at          TEXT,                   -- Bangkok 'YYYY-MM-DD HH:MM' when paid (v6)
+    payment_due_minutes REAL                 -- PromptPay (demo): pay before this, in minutes after the order day's midnight (v6)
   )`,
   'CREATE INDEX idx_orders_slot_day ON orders(pickup_slot_id, order_date)',
   'CREATE INDEX idx_orders_pickup_code ON orders(stall_id, order_date, pickup_code)',
@@ -180,6 +184,15 @@ const UPGRADES = {
       if (!used.has(key)) used.set(key, new Set());
       await tx.execute({ sql: 'UPDATE orders SET pickup_code = ? WHERE order_id = ?', args: [pickupCode(used.get(key)), r.order_id] });
     }
+  },
+  // v6: payment (PromptPay demo or pay at the counter). Old orders were all pay at
+  // the counter; the collected ones were paid when they were picked up.
+  6: async (tx) => {
+    await tx.execute("ALTER TABLE orders ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'COUNTER' CHECK (payment_method IN ('COUNTER', 'PROMPTPAY'))");
+    await tx.execute("ALTER TABLE orders ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'UNPAID' CHECK (payment_status IN ('UNPAID', 'PAID'))");
+    await tx.execute('ALTER TABLE orders ADD COLUMN paid_at TEXT');
+    await tx.execute('ALTER TABLE orders ADD COLUMN payment_due_minutes REAL');
+    await tx.execute("UPDATE orders SET payment_status = 'PAID', paid_at = status_changed_at WHERE status = 'COLLECTED'");
   },
 };
 

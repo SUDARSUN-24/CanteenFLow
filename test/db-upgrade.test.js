@@ -23,6 +23,7 @@ async function v4Database() {
       prep_minutes, customer_name, student_id, phone, status, total_amount) VALUES (?, ?, 1, ?, '2026-11-24', 600, 10, 'Old', '6600000001', '0812345678', 'RECEIVED', 50)`,
     [n, crypto.randomUUID(), slot]);
   }
+  await db.run("UPDATE orders SET status = 'COLLECTED', status_changed_at = '2026-11-24 10:40' WHERE order_number = 'CF-OLDTWO'");
   await db.run('UPDATE menu_items SET is_available = 0 WHERE menu_item_id = 1');
   db.close();
   return file;
@@ -38,6 +39,10 @@ test('a version-4 database is upgraded in place: orders and Sold Out switches ar
   for (const o of orders) assert.match(o.pickup_code, /^\d{4}$/);
   assert.notEqual(orders[0].pickup_code, orders[1].pickup_code, 'codes are unique per stall per day');
   assert.equal(Number((await db.get('SELECT is_available FROM menu_items WHERE menu_item_id = 1')).is_available), 0);
+  // v6: old orders were pay at the counter; the collected one was paid when picked up.
+  const pay = await db.all('SELECT payment_method, payment_status, paid_at FROM orders ORDER BY order_id');
+  assert.deepEqual(pay.map((r) => [r.payment_method, r.payment_status, r.paid_at]),
+    [['COUNTER', 'UNPAID', null], ['COUNTER', 'PAID', '2026-11-24 10:40']]);
   db.close();
 
   // Opening again changes nothing.

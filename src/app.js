@@ -6,7 +6,7 @@ const Schedule = require('../public/js/schedule');
 const { getStall, slotsFor, loadAll } = require('./data');
 const config = require('./config');
 const {
-  placeOrder, getOrder, cancelOrder, vendorAction, vendorOrders, setItemAvailability, OrderError, VENDOR_ACTIONS,
+  placeOrder, getOrder, cancelOrder, payOrder, payAtCounter, vendorAction, vendorOrders, setItemAvailability, OrderError, VENDOR_ACTIONS,
 } = require('./orders');
 const vendor = require('./vendor');
 const { addDemoOrders } = require('./demo');
@@ -157,6 +157,17 @@ function createApp(dbOrPromise, { now = () => Date.now() } = {}) {
   app.post('/api/orders/:number/cancel', route(async (req, res) => {
     const order = await cancelOrder(db, String(req.params.number).toUpperCase(), (req.body || {}).studentId, clockFor(req));
     res.json({ order });
+  }));
+
+  // DEMO ONLY: the "Simulate payment" button on the PromptPay page. No real payment is made.
+  app.post('/api/orders/:number/pay', route(async (req, res) => {
+    const order = await payOrder(db, String(req.params.number).toUpperCase(), clockFor(req));
+    res.json({ order, demo: true });
+  }));
+
+  // Switch an unpaid PromptPay order to pay at the counter.
+  app.post('/api/orders/:number/pay-at-counter', route(async (req, res) => {
+    res.json({ order: await payAtCounter(db, String(req.params.number).toUpperCase(), clockFor(req)) });
   }));
 
   // The business rules in force (from src/config.js), so pages can explain them.

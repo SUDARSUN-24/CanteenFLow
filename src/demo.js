@@ -19,15 +19,17 @@ const NOTES = ['Not spicy, please', null, 'No coriander', null, 'Extra chili on 
  * The plan: minutes ago it was placed, status, how many of each item, and a note.
  * preorderIn: pickup at least this many minutes from now (a pre-order).
  * overdue: its pickup time may already have started ("Late"); the others get a later window.
+ * pay: 'counter' (pay at the counter), 'paid' (PromptPay, paid) or 'awaiting' (PromptPay, not paid yet).
  * Ages follow the kitchen colour rules in src/config.js.
  */
 const PLAN = () => [
-  { ago: 2, status: 'RECEIVED', qty: [1, 1] },
-  { ago: config.KDS_WARN_MINUTES + 1, status: 'RECEIVED', qty: [2] },
-  { ago: config.KDS_LATE_MINUTES + 2, status: 'PREPARING', qty: [1, 2], startedAfter: 3, overdue: true },
-  { ago: 4, status: 'RECEIVED', qty: [3, 2, 1], large: true },
-  { ago: 3, status: 'RECEIVED', qty: [1], preorderIn: config.PREORDER_LEAD_MINUTES + 30 },
-  { ago: 9, status: 'READY', qty: [1, 1], readyAgo: 2 },
+  { ago: 2, status: 'RECEIVED', qty: [1, 1], pay: 'paid' },
+  { ago: config.KDS_WARN_MINUTES + 1, status: 'RECEIVED', qty: [2], pay: 'counter' },
+  { ago: config.KDS_LATE_MINUTES + 2, status: 'PREPARING', qty: [1, 2], startedAfter: 3, overdue: true, pay: 'paid' },
+  { ago: 4, status: 'RECEIVED', qty: [3, 2, 1], large: true, pay: 'counter' },
+  { ago: 3, status: 'RECEIVED', qty: [1], preorderIn: config.PREORDER_LEAD_MINUTES + 30, pay: 'paid' },
+  { ago: 9, status: 'READY', qty: [1, 1], readyAgo: 2, pay: 'counter' },
+  { ago: 1, status: 'RECEIVED', qty: [1], pay: 'awaiting' },
 ];
 
 /** Add the demo orders. Returns the new order numbers. */
@@ -77,12 +79,15 @@ async function addDemoOrders(db, stallId, clock) {
       const number = await newOrderNumber(tx);
       const { lastInsertRowid } = await tx.run(`INSERT INTO orders
         (order_number, submission_token, stall_id, pickup_slot_id, order_date, placed_minutes, prep_minutes,
-         customer_name, student_id, phone, note, status, status_changed_at, total_amount, pickup_code)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+         customer_name, student_id, phone, note, status, status_changed_at, total_amount, pickup_code,
+         payment_method, payment_status, paid_at, payment_due_minutes)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
         number, `demo-${crypto.randomUUID()}`, stall.id, Number(slot.pickup_slot_id), clock.date, placed, stall.prepMinutes,
         `${NAMES[(numbers.length + Math.floor(clock.minutes)) % NAMES.length]} (demo)`,
         `99${String(crypto.randomInt(0, 10 ** (config.STUDENT_ID_DIGITS - 2))).padStart(config.STUDENT_ID_DIGITS - 2, '0')}`,
-        '080-000-0000', NOTES[i % NOTES.length], p.status, changedAt, total, await newPickupCode(tx, stall.id, clock.date)]);
+        '080-000-0000', NOTES[i % NOTES.length], p.status, changedAt, total, await newPickupCode(tx, stall.id, clock.date),
+        p.pay === 'counter' ? 'COUNTER' : 'PROMPTPAY', p.pay === 'paid' ? 'PAID' : 'UNPAID', p.pay === 'paid' ? at(placed + 1) : null,
+        p.pay === 'counter' ? null : placed + config.PAYMENT_WINDOW_MINUTES]);
       for (const l of merged.values()) {
         await tx.run('INSERT INTO order_items (order_id, menu_item_id, name, quantity, unit_price) VALUES (?, ?, ?, ?, ?)',
           [lastInsertRowid, Number(l.item.menu_item_id), l.item.name, l.quantity, Number(l.item.price)]);

@@ -69,6 +69,15 @@
     cancel: ['Cancel…', 'btn btn-danger-ghost'],
   };
 
+  /** Paid, waiting for PromptPay (no Accept yet), or collect the money at the counter. */
+  function payTag(o) {
+    const p = o.payment || { paid: o.paymentStatus === 'PAID', awaiting: false };
+    if (p.paid) return el('p', { class: 'v-pay v-pay-paid' }, `Paid${o.paymentMethod === 'PROMPTPAY' ? ' · PromptPay (demo)' : ''}`);
+    if (p.awaiting) return el('p', { class: 'v-pay v-pay-unpaid' }, 'Waiting for PromptPay payment. Accept appears once it is paid.');
+    if (['CANCELLED', 'NO_SHOW'].includes(o.storedStatus)) return null;
+    return el('p', { class: 'v-pay' }, `Collect ${Cart.baht(o.total)} at the counter`);
+  }
+
   function orderCard(o) {
     const final = ['COLLECTED', 'CANCELLED', 'NO_SHOW'].includes(o.storedStatus);
     return el('article', { class: `v-order status-${o.storedStatus.toLowerCase()}`, 'data-order': o.orderNumber },
@@ -81,6 +90,7 @@
       o.note ? el('p', { class: 'v-note' }, `Note: ${o.note}`) : null,
       o.storedStatus === 'CANCELLED'
         ? el('p', { class: 'v-note' }, o.cancelledBy === 'student' ? 'Cancelled by the student.' : `Cancelled by you: ${o.statusReason}`) : null,
+      payTag(o),
       el('div', { class: 'v-foot' },
         el('strong', {}, Cart.baht(o.total)),
         el('div', { class: 'v-actions' }, (o.actions || []).map((a) => el('button', {

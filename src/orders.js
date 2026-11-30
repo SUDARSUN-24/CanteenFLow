@@ -326,6 +326,6 @@ async function setItemAvailability(db, stallId, itemId, available) {
 }
 
 module.exports = {
-  placeOrder, getOrder, cancelOrder, vendorAction, vendorOrders, setItemAvailability,
+  placeOrder, getOrder, cancelOrder, vendorAction, vendorOrders, setItemAvailability, newOrderNumber, stamp,
   validateCustomer, OrderError, MAX_QTY, VENDOR_ACTIONS, ACTIVE_STATUSES,
 };

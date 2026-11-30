@@ -9,6 +9,7 @@ const {
   placeOrder, getOrder, cancelOrder, vendorAction, vendorOrders, setItemAvailability, OrderError, VENDOR_ACTIONS,
 } = require('./orders');
 const vendor = require('./vendor');
+const { addDemoOrders } = require('./demo');
 
 const TIME_RE = /^\d{2}:\d{2}$/;
 
@@ -185,6 +186,12 @@ function createApp(dbOrPromise, { now = () => Date.now() } = {}) {
     if (!Object.hasOwn(VENDOR_ACTIONS, req.params.action)) return res.status(400).json({ error: 'Unknown action.' });
     const order = await vendorAction(db, req.stallId, String(req.params.number).toUpperCase(), req.params.action, (req.body || {}).reason, clockFor(req));
     res.json({ order });
+  }));
+
+  // Kitchen screen demo: add a set of orders in every kitchen state for the signed-in stall.
+  app.post('/api/vendor/demo-orders', asVendor, route(async (req, res) => {
+    const numbers = await addDemoOrders(db, req.stallId, clockFor(req));
+    res.status(201).json({ created: numbers.length, orderNumbers: numbers });
   }));
 
   app.get('/api/vendor/menu', asVendor, route(async (req, res) => {

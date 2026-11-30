@@ -252,7 +252,8 @@
           el('a', { href: 'https://github.com/SUDARSUN-24/CanteenFLow/blob/main/data/SOURCES.md', target: '_blank', rel: 'noopener' }, 'Data sources'),
           ' · ', el('a', { href: '/map' }, 'Campus map'),
           ' · ', el('a', { href: '/orders' }, 'My orders'),
-          ' · ', el('a', { href: '/vendor' }, 'Vendor page')),
+          ' · ', el('a', { href: '/vendor' }, 'Vendor page'),
+          ' · ', el('a', { href: '/kitchen' }, 'Kitchen screen')),
         el('p', { class: 'small' }, 'Map data © ', el('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' }, 'OpenStreetMap contributors'), '.')));
     document.body.append(footer);
 
@@ -369,5 +370,6 @@
   }
 
   window.CF = { store, myOrders, clock, api, el, toast, labelChip, stallBadge, STATUS_TEXT, updateHeader, openClockDialog, chime, rules };
-  renderChrome();
+  // Full-screen pages (the kitchen screen) draw their own bar instead of the site header and footer.
+  if (!document.body.hasAttribute('data-no-chrome')) renderChrome();
 })();

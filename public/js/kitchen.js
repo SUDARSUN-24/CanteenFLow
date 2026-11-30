@@ -117,6 +117,7 @@
     const node = el('article', { class: 'kds-card', 'data-order': o.orderNumber, 'aria-label': `Order ${o.orderNumber}` },
       el('div', { class: 'kds-card-top' },
         el('div', {},
+          o.pickupCode ? el('div', { class: 'kds-code', 'aria-label': `Pickup code ${o.pickupCode}` }, el('small', {}, 'Code '), o.pickupCode) : null,
           el('div', { class: 'kds-num' }, o.orderNumber),
           el('div', { class: 'kds-who' }, o.customerName)),
         el('div', { class: 'kds-timer', role: 'timer' }, refs.timer, refs.timerLabel)),

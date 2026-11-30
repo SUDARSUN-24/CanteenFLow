@@ -7,6 +7,7 @@ const crypto = require('node:crypto');
 const Schedule = require('../public/js/schedule');
 const config = require('./config');
 const { getStall, slotStates } = require('./data');
+const { pickupCode } = require('./db');
 
 const MAX_QTY = 20;
 const TOKEN_RE = /^[A-Za-z0-9-]{16,64}$/;
@@ -75,11 +76,18 @@ async function newOrderNumber(db) {
   }
 }
 
+/** A 4-digit pickup code that no other order of this stall has on this day. */
+async function newPickupCode(db, stallId, date) {
+  const rows = await db.all('SELECT pickup_code FROM orders WHERE stall_id = ? AND order_date = ? AND pickup_code IS NOT NULL', [stallId, date]);
+  return pickupCode(new Set(rows.map((r) => r.pickup_code)));
+}
+
 /** Database row (orders + stall + slot) -> order object for the API. */
 async function toOrder(db, o, clock) {
   const items = await db.all('SELECT name, quantity, unit_price FROM order_items WHERE order_id = ? ORDER BY order_item_id', [o.order_id]);
   const order = {
     orderNumber: o.order_number,
+    pickupCode: o.pickup_code || null,
     storedStatus: o.status,
     status: o.status,
     cancelledBy: o.cancelled_by || null,
@@ -192,12 +200,13 @@ async function placeOrder(db, body = {}, clock) {
     const c = body.customer;
     const note = String(body.note ?? '').trim().slice(0, 200) || null;
     const number = await newOrderNumber(tx);
+    const code = await newPickupCode(tx, stall.id, clock.date);
     const { lastInsertRowid } = await tx.run(`INSERT INTO orders
       (order_number, submission_token, stall_id, pickup_slot_id, order_date, placed_minutes, prep_minutes,
-       customer_name, student_id, phone, note, status, status_changed_at, total_amount)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'RECEIVED', ?, ?)`, [
+       customer_name, student_id, phone, note, status, status_changed_at, total_amount, pickup_code)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'RECEIVED', ?, ?, ?)`, [
       number, token, stall.id, slot.id, clock.date, clock.minutes, stall.prepMinutes,
-      String(c.name).trim(), studentId, String(c.phone).trim(), note, stamp(clock), total]);
+      String(c.name).trim(), studentId, String(c.phone).trim(), note, stamp(clock), total, code]);
     for (const l of lines) {
       await tx.run('INSERT INTO order_items (order_id, menu_item_id, name, quantity, unit_price) VALUES (?, ?, ?, ?, ?)',
         [lastInsertRowid, Number(l.item.menu_item_id), l.item.name, l.quantity, Number(l.item.price)]);
@@ -326,6 +335,6 @@ async function setItemAvailability(db, stallId, itemId, available) {
 }
 
 module.exports = {
-  placeOrder, getOrder, cancelOrder, vendorAction, vendorOrders, setItemAvailability, newOrderNumber, stamp,
+  placeOrder, getOrder, cancelOrder, vendorAction, vendorOrders, setItemAvailability, newOrderNumber, newPickupCode, stamp,
   validateCustomer, OrderError, MAX_QTY, VENDOR_ACTIONS, ACTIVE_STATUSES,
 };

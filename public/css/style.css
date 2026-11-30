@@ -965,3 +965,29 @@ body.kds .toast.error { background: #ff8a80; color: #2a0000; }
 .kds-legend { color: var(--kds-muted); font-size: 15px; margin: 16px 2px 0; }
 @media (max-width: 759px) { .kds-num { font-size: 24px; } .kds-timer-value { font-size: 32px; } .kds-items { font-size: 20px; } }
 @media (prefers-reduced-motion: reduce) { .kds-card.is-new { animation: none; outline: 4px solid #ffb224; } .kds-card { transition: none; } }
+
+/* ---------- Pickup code + "Ready" alert (order status page) ---------- */
+.pickup-code-box { display: grid; justify-items: center; gap: 2px; }
+.pickup-code { font-size: 64px; line-height: 1.05; font-weight: 800; letter-spacing: .18em; padding: 6px 10px 6px calc(10px + .18em); margin-top: 4px;
+  font-variant-numeric: tabular-nums; color: var(--jade-deep); background: var(--brand-soft); border: 2px dashed var(--brand); border-radius: 18px; }
+.pickup-code-help { margin: 4px 0 0; font-weight: 700; color: var(--brand-dark); }
+.order-number-small { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; margin-top: 6px; font-size: 15px; }
+.confirm-hero.ready .pickup-code { background: var(--accent); border-color: var(--accent-dark); color: #2b1d00; animation: bump .6s var(--ease) 2; }
+.confirm-hero.is-cancelled .pickup-code { background: #ecebe7; border-color: #b9b3a6; color: #6b665c; text-decoration: line-through; }
+.alert-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; border-left: 5px solid var(--accent); }
+.alert-card > div { flex: 1 1 220px; }
+.alert-card p { margin: 2px 0 0; font-size: 14px; }
+.ready-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 70; background: var(--accent); color: #2b1d00; box-shadow: 0 8px 30px rgba(60, 40, 0, .35);
+  padding: 14px 0 calc(14px); padding-top: max(14px, env(safe-area-inset-top)); animation: banner-in .45s var(--ease); }
+.ready-banner-row { display: flex; align-items: center; gap: 12px; }
+.ready-banner-row > div { flex: 1; font-size: 16px; line-height: 1.35; }
+.ready-banner-row strong { font-size: 19px; display: block; }
+.ready-banner-icon { font-size: 30px; }
+.ready-banner .btn { background: var(--jade-deep); }
+@keyframes banner-in { from { transform: translateY(-100%); } }
+@media (max-width: 420px) { .pickup-code { font-size: 54px; } }
+@media (prefers-reduced-motion: reduce) { .ready-banner, .confirm-hero.ready .pickup-code { animation: none; } }
+.v-code { margin-left: 8px; font-weight: 800; background: var(--brand-soft); color: var(--brand-dark); border-radius: 8px; padding: 1px 8px; font-variant-numeric: tabular-nums; }
+.kds-code { font-size: 34px; font-weight: 800; line-height: 1.05; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
+.kds-code small { font-size: 15px; letter-spacing: 0; font-weight: 700; opacity: .8; }
+body.kds .kds-code + .kds-num { font-size: 18px; font-weight: 700; opacity: .9; }

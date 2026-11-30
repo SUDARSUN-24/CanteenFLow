@@ -40,7 +40,7 @@
       return el('article', { class: `order-row order-card status-${o.storedStatus.toLowerCase()}`, style: `animation-delay:${i * 40}ms` },
         el('div', { class: 'order-main' },
           el('a', { class: 'order-num', href: `/confirm?n=${encodeURIComponent(o.orderNumber)}` }, o.orderNumber),
-          el('div', { class: 'muted order-sub' }, `${o.stall.name} · ${o.date} · pickup ${o.pickupStart}`),
+          el('div', { class: 'muted order-sub' }, `${o.stall.name} · ${o.date} · pickup ${o.pickupStart}${o.pickupCode ? ` · code ${o.pickupCode}` : ''}`),
           explain(o, st)),
         el('div', { class: 'order-side' },
           el('span', { class: `badge ${BADGE[o.storedStatus] || 'badge-open'}` }, STATUS_TEXT[o.storedStatus] || o.storedStatus),

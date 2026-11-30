@@ -8,7 +8,7 @@ const crypto = require('node:crypto');
 const Schedule = require('../public/js/schedule');
 const config = require('./config');
 const { getStall, slotUsage } = require('./data');
-const { OrderError, newOrderNumber } = require('./orders');
+const { OrderError, newOrderNumber, newPickupCode } = require('./orders');
 
 const { toHHMM, toMin, SLOT_MINUTES } = Schedule;
 
@@ -77,12 +77,12 @@ async function addDemoOrders(db, stallId, clock) {
       const number = await newOrderNumber(tx);
       const { lastInsertRowid } = await tx.run(`INSERT INTO orders
         (order_number, submission_token, stall_id, pickup_slot_id, order_date, placed_minutes, prep_minutes,
-         customer_name, student_id, phone, note, status, status_changed_at, total_amount)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+         customer_name, student_id, phone, note, status, status_changed_at, total_amount, pickup_code)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
         number, `demo-${crypto.randomUUID()}`, stall.id, Number(slot.pickup_slot_id), clock.date, placed, stall.prepMinutes,
         `${NAMES[(numbers.length + Math.floor(clock.minutes)) % NAMES.length]} (demo)`,
         `99${String(crypto.randomInt(0, 10 ** (config.STUDENT_ID_DIGITS - 2))).padStart(config.STUDENT_ID_DIGITS - 2, '0')}`,
-        '080-000-0000', NOTES[i % NOTES.length], p.status, changedAt, total]);
+        '080-000-0000', NOTES[i % NOTES.length], p.status, changedAt, total, await newPickupCode(tx, stall.id, clock.date)]);
       for (const l of merged.values()) {
         await tx.run('INSERT INTO order_items (order_id, menu_item_id, name, quantity, unit_price) VALUES (?, ?, ?, ?, ?)',
           [lastInsertRowid, Number(l.item.menu_item_id), l.item.name, l.quantity, Number(l.item.price)]);

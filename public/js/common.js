@@ -350,26 +350,70 @@
     dlg.showModal();
   }
 
-  /** Small two-tone beep + vibration, used when an order becomes ready. */
-  function chime() {
+  // ---------- sound + notifications (order ready, new kitchen ticket) ----------
+  // Browsers only play sound after the person has tapped the page, so the first
+  // tap anywhere "unlocks" one shared audio context that chime() reuses.
+  let audio = null;
+  function unlockSound() {
     try {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      [660, 880].forEach((f, i) => {
-        const o = ctx.createOscillator();
-        const g = ctx.createGain();
-        o.frequency.value = f;
-        g.gain.setValueAtTime(0.0001, ctx.currentTime + i * 0.18);
-        g.gain.exponentialRampToValueAtTime(0.2, ctx.currentTime + i * 0.18 + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.18 + 0.3);
-        o.connect(g).connect(ctx.destination);
-        o.start(ctx.currentTime + i * 0.18);
-        o.stop(ctx.currentTime + i * 0.18 + 0.32);
-      });
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state === 'suspended') audio.resume();
+    } catch (e) { audio = null; }
+    return Boolean(audio);
+  }
+  ['pointerdown', 'keydown'].forEach((type) => addEventListener(type, unlockSound, { once: true, capture: true }));
+
+  /** Two-tone beep (played `times` times) + vibration, used when an order becomes ready. */
+  function chime(times = 1) {
+    try {
+      if (!unlockSound()) throw new Error('no audio');
+      const t0 = audio.currentTime;
+      for (let r = 0; r < times; r++) {
+        [660, 880].forEach((f, i) => {
+          const at = t0 + r * 0.7 + i * 0.18;
+          const o = audio.createOscillator();
+          const g = audio.createGain();
+          o.frequency.value = f;
+          g.gain.setValueAtTime(0.0001, at);
+          g.gain.exponentialRampToValueAtTime(0.25, at + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, at + 0.3);
+          o.connect(g).connect(audio.destination);
+          o.start(at);
+          o.stop(at + 0.32);
+        });
+      }
     } catch (e) { /* audio blocked */ }
-    if (navigator.vibrate) navigator.vibrate([120, 80, 120]);
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 200]);
   }
 
-  window.CF = { store, myOrders, clock, api, el, toast, labelChip, stallBadge, STATUS_TEXT, updateHeader, openClockDialog, chime, rules };
+  // Browser notifications. Android Chrome only shows them through a service
+  // worker (/sw.js, which does nothing else); desktop browsers can show them directly.
+  const alerts = {
+    supported: () => 'Notification' in window && window.isSecureContext,
+    permission: () => (alerts.supported() ? Notification.permission : 'unsupported'),
+    async ask() {
+      unlockSound(); // this is a tap, so sound is unlocked too
+      if (!alerts.supported()) return 'unsupported';
+      try { return await Notification.requestPermission(); } catch (e) { return Notification.permission; }
+    },
+    worker() {
+      if (!('serviceWorker' in navigator) || !window.isSecureContext) return Promise.resolve(null);
+      return navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).catch(() => null);
+    },
+    /** Show a notification if allowed; returns true when one was shown. */
+    async show(title, body, tag) {
+      if (alerts.permission() !== 'granted') return false;
+      const options = { body, tag, icon: '/img/favicon.svg', badge: '/img/favicon.svg', renotify: true, requireInteraction: true, data: { url: location.href } };
+      try {
+        const reg = await alerts.worker();
+        if (reg) { await reg.showNotification(title, options); return true; }
+        new Notification(title, options); // eslint-disable-line no-new
+        return true;
+      } catch (e) { return false; }
+    },
+  };
+
+  window.CF = { store, myOrders, clock, api, el, toast, labelChip, stallBadge, STATUS_TEXT, updateHeader, openClockDialog, chime, unlockSound, alerts, rules };
   // Full-screen pages (the kitchen screen) draw their own bar instead of the site header and footer.
   if (!document.body.hasAttribute('data-no-chrome')) renderChrome();
 })();

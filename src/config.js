@@ -31,6 +31,9 @@ module.exports = Object.freeze({
   // To be confirmed with Study Lab: how long a vendor's demo sign-in lasts.
   VENDOR_SESSION_HOURS: 12,
 
+  // How often a student's order status page asks the server for the stall's latest status.
+  STATUS_POLL_SECONDS: 5,
+
   // ---- Kitchen screen (/kitchen) ----
   // To be confirmed with Study Lab: a ticket turns yellow after this many minutes
   // waiting (since it was placed, or since a pre-order should start cooking)...

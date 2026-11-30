@@ -2,12 +2,16 @@
 //   - a local SQLite file   (url "file:data/canteenflow.db", the default for npm start)
 //   - Turso, hosted SQLite  (url "libsql://...", set by TURSO_DATABASE_URL on the live site)
 // Turso keeps orders across Vercel restarts and shares them between server copies.
+const crypto = require('node:crypto');
 const { createClient } = require('@libsql/client');
 const { seedStatements } = require('./seed');
 
-// Bump when the schema or seed changes; an older database is rebuilt from the seed.
-// (Rebuilding deletes old demo orders, which is fine for this demo.)
-const SCHEMA_VERSION = 4;
+// Bump when the schema or seed changes. A database from version
+// OLDEST_UPGRADABLE onwards is upgraded in place by UPGRADES below, which KEEPS
+// its orders (important for the live Turso database). Anything older, or a
+// reset, is rebuilt from the seed, which deletes old demo orders.
+const SCHEMA_VERSION = 5;
+const OLDEST_UPGRADABLE = 4;
 
 const DROP = [
   'DROP TABLE IF EXISTS order_items', 'DROP TABLE IF EXISTS orders', 'DROP TABLE IF EXISTS pickup_slots',
@@ -70,9 +74,11 @@ const SCHEMA = [
     status_reason    TEXT,                   -- vendor's reason for a rejection or cancellation
     status_changed_at TEXT,                  -- Bangkok 'YYYY-MM-DD HH:MM' of the last status change
     total_amount     INTEGER NOT NULL CHECK (total_amount > 0),
-    created_at       TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at       TEXT NOT NULL DEFAULT (datetime('now')),
+    pickup_code      TEXT                    -- 4 digits shown at the counter, unique per stall per day (v5)
   )`,
   'CREATE INDEX idx_orders_slot_day ON orders(pickup_slot_id, order_date)',
+  'CREATE INDEX idx_orders_pickup_code ON orders(stall_id, order_date, pickup_code)',
   'CREATE INDEX idx_orders_student ON orders(student_id, status)',
   'CREATE INDEX idx_orders_stall_day ON orders(stall_id, order_date)',
   `CREATE TABLE order_items (
@@ -149,11 +155,67 @@ async function openDb({ url = 'file:data/canteenflow.db', authToken, reset = fal
   return db;
 }
 
-/** Create the tables and seed data when the database is new or out of date. */
+/** A 4-digit pickup code not in `used` (codes already taken by that stall that day). */
+function pickupCode(used) {
+  for (;;) {
+    const code = String(crypto.randomInt(1000, 10000));
+    if (!used.has(code)) { used.add(code); return code; }
+  }
+}
+
+/**
+ * In-place upgrades that keep every order: UPGRADES[n] takes a database from
+ * version n - 1 to n inside one write transaction `tx` (libSQL helpers).
+ * A fresh database gets the same columns from SCHEMA above.
+ */
+const UPGRADES = {
+  // v5: pickup code per order. Existing orders get one too.
+  5: async (tx) => {
+    await tx.execute('ALTER TABLE orders ADD COLUMN pickup_code TEXT');
+    await tx.execute('CREATE INDEX idx_orders_pickup_code ON orders(stall_id, order_date, pickup_code)');
+    const rows = (await tx.execute('SELECT order_id, stall_id, order_date FROM orders ORDER BY order_id')).rows;
+    const used = new Map();
+    for (const r of rows) {
+      const key = `${r.stall_id}|${r.order_date}`;
+      if (!used.has(key)) used.set(key, new Set());
+      await tx.execute({ sql: 'UPDATE orders SET pickup_code = ? WHERE order_id = ?', args: [pickupCode(used.get(key)), r.order_id] });
+    }
+  },
+};
+
+const readVersion = async (target) => {
+  const row = (await target.execute("SELECT value FROM meta WHERE key = 'schema_version'")).rows[0];
+  return row ? Number(row.value) : null;
+};
+
+/** Upgrade from `from` to SCHEMA_VERSION in one transaction. Safe when two server copies start at once. */
+async function upgrade(client) {
+  for (let attempt = 1; ; attempt++) {
+    let tx;
+    try {
+      tx = await client.transaction('write');
+      const from = await readVersion(tx); // read again inside the lock: another copy may have upgraded already
+      if (from >= SCHEMA_VERSION) { await tx.rollback(); return; }
+      for (let v = from + 1; v <= SCHEMA_VERSION; v++) await UPGRADES[v](tx);
+      await tx.execute({ sql: "UPDATE meta SET value = ? WHERE key = 'schema_version'", args: [String(SCHEMA_VERSION)] });
+      await tx.commit();
+      return;
+    } catch (err) {
+      if (tx) { try { await tx.rollback(); } catch (e) { /* already closed */ } }
+      if (isBusy(err) && attempt < 5) { await sleep(200 * attempt); continue; }
+      throw err;
+    } finally {
+      if (tx) tx.close();
+    }
+  }
+}
+
+/** Create the tables and seed data when the database is new, upgrade it in place when it is a little old. */
 async function migrate(client, reset) {
   await client.execute('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
-  const row = (await client.execute("SELECT value FROM meta WHERE key = 'schema_version'")).rows[0];
-  if (!reset && row && Number(row.value) === SCHEMA_VERSION) return;
+  const version = await readVersion(client);
+  if (!reset && version === SCHEMA_VERSION) return;
+  if (!reset && version >= OLDEST_UPGRADABLE && version < SCHEMA_VERSION) return upgrade(client);
   // One atomic batch: drop, create, seed, record the version.
   await client.batch([
     ...DROP,
@@ -171,4 +233,4 @@ function dbConfigFromEnv(defaultUrl) {
   return { url, authToken };
 }
 
-module.exports = { openDb, dbConfigFromEnv, SCHEMA_VERSION };
+module.exports = { openDb, dbConfigFromEnv, SCHEMA_VERSION, pickupCode };

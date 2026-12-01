@@ -9,6 +9,12 @@ time, so they can collect their food without waiting in a long queue. They pay a
 
 **Live demo:** https://canteenflow-three.vercel.app
 
+**Case study:** https://sudasun.vercel.app/work/canteenflow
+
+![Home page: 'Order ahead. Skip the canteen queue.', a search box and a pickup-time filter](docs/screenshots/home.webp)
+
+![Vendor page: new orders with pickup times, items and Accept / Reject buttons](docs/screenshots/vendor.webp)
+
 ## Student Information
 
 | Field | Details |

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Kitchen screen · CanteenFlow</title>
+  <meta name="description" content="Kitchen display screen for a stall: live tickets with timers, priority and status buttons.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0d1311">
+  <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="kds" data-no-chrome>
+  <main class="kds-app">
+    <form class="kds-login" id="k-login" hidden>
+      <img src="/img/favicon.svg" alt="" width="56" height="56">
+      <h1>Kitchen screen</h1>
+      <p class="kds-muted">Sign in with your stall's PIN. New orders then appear here by themselves.</p>
+      <label for="k-stall-pick">Stall</label>
+      <select id="k-stall-pick" required></select>
+      <label for="k-pin">PIN</label>
+      <input id="k-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" required>
+      <p class="kds-muted kds-small">Demo only: each stall's PIN is listed in the project README. It is not real security.</p>
+      <div class="kds-error" id="k-login-error" role="alert"></div>
+      <button class="kds-btn kds-btn-go" type="submit" id="k-login-btn">Open kitchen screen</button>
+      <a class="kds-link" href="/">← Back to CanteenFlow</a>
+    </form>
+
+    <section id="k-desk" hidden>
+      <header class="kds-bar">
+        <div class="kds-brand">
+          <img src="/img/favicon.svg" alt="" width="40" height="40">
+          <div><span class="kds-muted kds-small">Kitchen screen</span><strong id="k-stall"></strong></div>
+        </div>
+        <div class="kds-status">
+          <span class="kds-sync" id="k-sync">Connecting…</span>
+          <span class="kds-muted" id="k-done"></span>
+        </div>
+        <div class="kds-tools">
+          <button class="kds-btn kds-btn-ghost kds-clock" type="button" id="k-clock" aria-haspopup="dialog"></button>
+          <button class="kds-btn kds-btn-ghost" type="button" id="k-demo">+ Demo orders</button>
+          <button class="kds-btn kds-btn-ghost" type="button" id="k-full" hidden>Full screen</button>
+          <a class="kds-btn kds-btn-ghost" href="/vendor">Vendor page</a>
+          <button class="kds-btn kds-btn-ghost" type="button" id="k-out">Sign out</button>
+        </div>
+      </header>
+      <div id="k-alert"></div>
+
+      <div class="kds-board">
+        <section class="kds-col kds-col-new" aria-labelledby="h-NEW">
+          <h2 id="h-NEW">New <span class="kds-count" id="c-NEW">0</span></h2>
+          <div class="kds-list" id="l-NEW"></div>
+          <p class="kds-empty">No new orders</p>
+        </section>
+        <section class="kds-col kds-col-preparing" aria-labelledby="h-PREPARING">
+          <h2 id="h-PREPARING">Preparing <span class="kds-count" id="c-PREPARING">0</span></h2>
+          <div class="kds-list" id="l-PREPARING"></div>
+          <p class="kds-empty">Nothing cooking</p>
+        </section>
+        <section class="kds-col kds-col-ready" aria-labelledby="h-READY">
+          <h2 id="h-READY">Ready <span class="kds-count" id="c-READY">0</span></h2>
+          <div class="kds-list" id="l-READY"></div>
+          <p class="kds-empty">Nothing waiting for pickup</p>
+        </section>
+      </div>
+
+      <p class="kds-legend" id="k-legend"></p>
+      <div class="sr-only" id="k-live" aria-live="polite"></div>
+    </section>
+  </main>
+  <script src="/js/cart.js"></script>
+  <script src="/js/schedule.js"></script>
+  <script src="/js/common.js"></script>
+  <script src="/js/kitchen-rules.js"></script>
+  <script src="/js/kitchen.js"></script>
+</body>
+</html>

@@ -100,6 +100,12 @@ the same database transaction as the change itself, so the browser cannot get ar
 | Student ID | `STUDENT_ID_DIGITS` | **10** digits | Demo only: any 10 digits. No password and no real check. |
 | Vendor reason | `REASON_MAX_CHARS` | **200** characters | Required to reject or cancel. Shown to the student. |
 | Vendor sign-in | `VENDOR_SESSION_HOURS` | **12** hours | After this the vendor signs in again. |
+| Status refresh | `STATUS_POLL_SECONDS` | **5** seconds | How often the student's order page checks the status. |
+| Kitchen timer: yellow | `KDS_WARN_MINUTES` | **10** minutes | A kitchen ticket turns yellow after waiting this long. |
+| Kitchen timer: red | `KDS_LATE_MINUTES` | **15** minutes | A kitchen ticket turns red. |
+| Kitchen refresh | `KDS_POLL_SECONDS` | **5** seconds | How often the kitchen screen checks for new orders. |
+| Large order | `LARGE_ORDER_ITEMS` | **5** items | Tagged "Large order" and cooked before normal orders. |
+| Pre-order | `PREORDER_LEAD_MINUTES` | **30** minutes | Cooking starts this long after ordering or later: tagged "Pre-order", timer starts at cooking time. |
 
 Order statuses and who can change them:
 
@@ -141,6 +147,50 @@ The PINs are public on purpose. This is a course demo, not real security.
 To try the whole flow: place an order as a student, then open `/vendor` in another browser (or a
 private window) and accept, reject or complete it. The student's My orders page and tracker
 update within about 10 seconds.
+
+### Kitchen screen (`/kitchen`)
+
+A full-screen board for a tablet or large screen at the stall, using the same stall PIN as the
+vendor page. It shows the stall's live tickets in three columns, **New → Preparing → Ready**, and
+checks for new orders every few seconds. A new ticket flashes and plays a short sound.
+
+- Each ticket shows the order number, the student's name, the items, the order note (for example
+  "not spicy"), the time it was placed, the pickup time and a running **timer**.
+- The timer turns **yellow** after `KDS_WARN_MINUTES` (10) and **red** after `KDS_LATE_MINUTES` (15).
+- **Tags:** *Late* (the pickup time has started and the food is not ready), *Large order*
+  (`LARGE_ORDER_ITEMS`, 5 or more items) and *Pre-order for 12:00* (cooking starts at least
+  `PREORDER_LEAD_MINUTES`, 30, after the order was placed).
+- **Pre-orders:** a pre-order waits with "starts in …" until its cooking time (pickup time minus
+  the stall's prep time). Its timer starts from that cooking time.
+- **Cooking order** in each column: late first, then large orders, then by cooking time, then by
+  time placed. Pre-orders that are not due yet go last. Ready tickets: longest waiting first.
+- **One big button per ticket:** *Start preparing* → *Mark ready* → *Picked up* (Collected). Reject,
+  Cancel, No-show and Sold Out stay on the vendor page.
+- **+ Demo orders** adds six orders to the signed-in stall: a fresh one, a yellow one, a red one, a
+  large order, a pre-order and a Ready one. The stall must be open, so set the demo clock first
+  (the clock button on the kitchen screen), for example to Tue 11:30.
+
+The rules are in [`public/js/kitchen-rules.js`](public/js/kitchen-rules.js), shared by the page and
+the tests. The numbers come from `src/config.js`, like every other rule.
+
+### Order status, pickup code and the "Ready" alert
+
+- Every order gets a **4-digit pickup code**, unique for that stall on that day. The student shows
+  it at the counter, and the kitchen screen and vendor page show it on the ticket. The order number
+  (CF-XXXXXX) stays as the order's reference.
+- The order page (`/confirm?n=…`) checks the status every `STATUS_POLL_SECONDS` and again whenever
+  the student comes back to the tab: Received → Preparing → Ready → Collected.
+- **Alert me when it is ready:** a card asks for notification permission only when the student taps
+  **Turn on alerts**. That tap also switches sound on, because browsers block sound until the page
+  is tapped.
+- When the stall marks the order **Ready**, three things happen: a big banner at the top of the
+  screen, a sound (plus vibration on phones), and a browser notification if it was allowed.
+- If notifications are blocked or not supported, the banner and sound still work. On iPhone,
+  Safari only allows notifications for sites added to the Home Screen.
+- The alert works while the page is open in a tab, including in the background. It does not reach a
+  closed browser: that would need push notifications, which are out of scope for the demo.
+- `public/sw.js` is a tiny service worker. Android Chrome only shows page notifications through one.
+  It does no caching.
 
 ### Rules that still need a decision from Study Lab
 
@@ -217,6 +267,12 @@ Without those variables (for example in a fork) the function falls back to a tem
 re-seeded when Vercel starts a new copy. Orders are then temporary on the live site, but the
 browser keeps its own copy, so the order tracker on that device always works.
 `GET /api/health` says which database is in use (`turso` or `local-file`).
+
+**Schema changes keep the live orders.** A database at schema version 4 or later is upgraded in
+place (`UPGRADES` in `src/db.js`, one transaction, safe when two server copies start at once), so a
+deploy keeps Turso's orders and Sold Out switches. Only an older database, or
+`npm run reset-db`, is rebuilt from the seed. `test/db-upgrade.test.js` checks this with a frozen
+version-4 copy.
 
 ## Differences from the Lab 2-3 documents
 

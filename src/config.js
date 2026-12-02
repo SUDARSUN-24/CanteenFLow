@@ -30,4 +30,27 @@ module.exports = Object.freeze({
 
   // To be confirmed with Study Lab: how long a vendor's demo sign-in lasts.
   VENDOR_SESSION_HOURS: 12,
+
+  // How often a student's order status page asks the server for the stall's latest status.
+  STATUS_POLL_SECONDS: 5,
+
+  // ---- Payment ----
+  // PromptPay is a DEMO only (no real payment): the student has this many minutes
+  // to press "Simulate payment". After that the order becomes "pay at the counter",
+  // and until then the kitchen cannot start it.
+  PAYMENT_WINDOW_MINUTES: 10,
+
+  // ---- Kitchen screen (/kitchen) ----
+  // To be confirmed with Study Lab: a ticket turns yellow after this many minutes
+  // waiting (since it was placed, or since a pre-order should start cooking)...
+  KDS_WARN_MINUTES: 10,
+  // ...and red after this many.
+  KDS_LATE_MINUTES: 15,
+  // How often the kitchen screen asks the server for new orders.
+  KDS_POLL_SECONDS: 5,
+  // An order with at least this many items in total is tagged "Large order" and cooked first.
+  LARGE_ORDER_ITEMS: 5,
+  // An order whose cooking should start at least this many minutes after it was
+  // placed is a pre-order ("Pre-order for 12:00"); its timer starts at cooking time.
+  PREORDER_LEAD_MINUTES: 30,
 });

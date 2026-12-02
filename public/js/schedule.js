@@ -131,6 +131,25 @@
     return { status, secondsToReady, progress, prepStart: toHHMM(ready - order.prepMinutes), expired, final: false };
   }
 
+  /**
+   * Payment of an order at `clock`. PromptPay (demo) must be paid before
+   * paymentDueMinutes (minutes after the order day's midnight); after that the
+   * order simply becomes "pay at the counter". Returns
+   * { method, paid, awaiting, expired, secondsLeft } where `method` is the one in force.
+   */
+  function paymentState(order, clock) {
+    const stored = order.paymentMethod || 'COUNTER';
+    const paid = order.paymentStatus === 'PAID';
+    const final = FINAL_STATUSES.includes(order.storedStatus || order.status);
+    if (stored !== 'PROMPTPAY' || paid || order.paymentDueMinutes == null) {
+      return { method: stored, paid, awaiting: false, expired: false, secondsLeft: 0 };
+    }
+    const days = Math.round((Date.parse(`${clock.date}T00:00:00Z`) - Date.parse(`${order.date}T00:00:00Z`)) / 86400000);
+    const secondsLeft = Math.max(0, Math.round((order.paymentDueMinutes - (clock.minutes + days * 1440)) * 60));
+    const expired = secondsLeft === 0;
+    return { method: expired ? 'COUNTER' : 'PROMPTPAY', paid: false, awaiting: !expired && !final, expired, secondsLeft };
+  }
+
   /** 754 -> "12:34" (mm:ss), or "1 h 05 min" for long waits. */
   function formatCountdown(seconds) {
     const s = Math.max(0, Math.round(seconds));
@@ -140,6 +159,6 @@
 
   return {
     SLOT_MINUTES, DAY_NAMES, toMin, toHHMM, clockAt, safeOffset, offsetFor,
-    hoursFor, hoursText, stallState, slotState, orderStatus, formatCountdown, FINAL_STATUSES,
+    hoursFor, hoursText, stallState, slotState, orderStatus, paymentState, formatCountdown, FINAL_STATUSES,
   };
 });

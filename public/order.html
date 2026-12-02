@@ -29,7 +29,6 @@
         <p class="sub" id="sum-stall"></p>
         <div id="lines"></div>
         <div class="total-row" id="total-row"><span>Total</span><span id="total">฿0</span></div>
-        <p class="pay-note"><span aria-hidden="true">💵</span><span>Pay at the stall when you collect. There is no online payment.</span></p>
       </section>
 
       <div class="sticky">
@@ -68,6 +67,22 @@
               </div>
               <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="remember" checked> Remember my details on this device</label>
             </div>
+          </section>
+
+          <section class="panel" aria-labelledby="pay-title">
+            <h2 id="pay-title"><span class="num">4</span> Payment</h2>
+            <fieldset class="pay-options">
+              <legend class="sr-only">How will you pay?</legend>
+              <label class="pay-option">
+                <input type="radio" name="paymentMethod" value="PROMPTPAY">
+                <span><strong>PromptPay QR <em class="demo-chip">Demo</em></strong><small>Pay now by QR code. No real money moves.</small></span>
+              </label>
+              <label class="pay-option">
+                <input type="radio" name="paymentMethod" value="COUNTER" checked>
+                <span><strong>Pay at the counter</strong><small id="pay-counter-text">Pay when you collect.</small></span>
+              </label>
+            </fieldset>
+            <p class="pay-note" id="pay-help"></p>
           </section>
 
           <div class="place-bar">

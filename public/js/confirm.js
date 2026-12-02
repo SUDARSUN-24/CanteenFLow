@@ -21,8 +21,8 @@
   function notFound(message) {
     root.replaceChildren(el('div', { class: 'empty-state', style: 'margin-top:16px' },
       el('div', { class: 'big', 'aria-hidden': 'true' }, '🔎'),
-      el('p', {}, el('strong', {}, message)),
-      el('p', { class: 'muted' }, 'Order numbers look like CF-7K3QXM. The live demo keeps orders only while its server is running, so an older order from another device may be gone. Orders placed on this device are always kept here.'),
+      el('h1', { class: 'empty-title' }, message),
+      el('p', { class: 'muted' }, 'Order numbers look like CF-7K3QXM. Orders placed on this device are listed under My orders.'),
       el('a', { class: 'btn', href: '/orders' }, 'My orders'), ' ', el('a', { class: 'btn btn-ghost', href: '/' }, 'Browse stalls')));
   }
 

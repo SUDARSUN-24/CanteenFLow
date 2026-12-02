@@ -372,7 +372,7 @@
         const open = SPOTS.filter((s) => spotState(s) === 'open').length;
         card.replaceChildren(...[
           el('div', { class: 'map-card-head' },
-            el('div', {}, el('h3', {}, 'Food on campus'),
+            el('div', {}, el('h2', {}, 'Food on campus'),
               el('p', { class: 'muted small' }, open ? `${open} place${open === 1 ? '' : 's'} taking orders now. Tap a pin to see the stalls.` : 'Nothing is open for ordering right now. Tap a pin to see the stalls.'))),
           el('div', { class: 'map-spots' }, SPOTS.map((s) => el('button', {
             class: 'spot-chip', type: 'button', 'data-state': spotState(s), onclick: () => select(s, true),
@@ -387,7 +387,7 @@
       card.replaceChildren(...[
         el('div', { class: 'map-card-head' },
           el('span', { class: 'spot-icon', 'aria-hidden': 'true' }, s.icon),
-          el('div', { class: 'grow' }, el('h3', {}, s.title), el('p', { class: 'muted small' }, s.sub, ' ', CF.labelChip(s.label))),
+          el('div', { class: 'grow' }, el('h2', {}, s.title), el('p', { class: 'muted small' }, s.sub, ' ', CF.labelChip(s.label))),
           el('button', { class: 'map-close', type: 'button', 'aria-label': 'Close', onclick: () => select(null, true) }, '×')),
         el('p', { class: 'small' }, s.note),
         s.stalls.length ? el('ul', { class: 'map-stalls' }, s.stalls.map(([slug, floor]) => stallRow(slug, floor))) : null,
@@ -476,7 +476,7 @@
       card.replaceChildren(...[
         el('div', { class: 'map-card-head' },
           el('span', { class: 'spot-icon bldg', 'aria-hidden': 'true' }, num),
-          el('div', { class: 'grow' }, el('h3', {}, b.name || `Building ${num}`), el('p', { class: 'muted small', lang: 'th' }, b.nameTh || '')),
+          el('div', { class: 'grow' }, el('h2', {}, b.name || `Building ${num}`), el('p', { class: 'muted small', lang: 'th' }, b.nameTh || '')),
           el('button', { class: 'map-close', type: 'button', 'aria-label': 'Close', onclick: () => select(null, true) }, '×')),
         el('p', { class: 'small muted' }, num === '16'
           ? 'OpenStreetMap names this building "โภชนาคาร" (dining hall). The official pages put the Main Cafeteria in Building 15, so this demo uses 15.'

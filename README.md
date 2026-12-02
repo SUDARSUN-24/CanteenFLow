@@ -21,8 +21,8 @@ time, so they can collect their food without waiting in a long queue. They pay a
 |---|---|
 | Student name | Sudasun |
 | Student ID | 6605142003 |
-| Course | Agile (Sprint 1 and 2 demo) |
-| Last updated | 27 November 2026 |
+| Course | Agile (Sprint 1, 2 and 3 demo) |
+| Last updated | 3 December 2026 |
 
 ## Run it
 
@@ -35,7 +35,7 @@ npm install && npm start
 Then open **http://localhost:3000**. The SQLite database is created and seeded the first time
 (`data/canteenflow.db`). To start again with fresh data: `npm run reset-db`.
 
-Run the automated tests (61 tests, a few seconds):
+Run the automated tests (82 tests, a few seconds):
 
 ```bash
 npm test
@@ -236,7 +236,7 @@ public/                pages, styles, images and browser scripts
 public/js/campus-map.js  3D campus map
 public/js/kiosk.js     3D stall models
 public/data/           campus map data from OpenStreetMap
-test/                  61 automated tests (node:test): api, rules, cart, schedule
+test/                  82 automated tests (node:test): api, rules, cart, schedule, kitchen, payments, database upgrade
 data/SOURCES.md        research: verified / unverified / demo data
 Docs/                  Lab 2-3 planning documents and USER_STORIES.md (Sprint 2)
 ```

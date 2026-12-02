@@ -230,6 +230,7 @@ h3 { font-size: 16px; margin: 16px 0 8px; }
 .empty-state { background: var(--surface); border: 2px dashed var(--line-strong); border-radius: var(--radius); padding: 28px 18px; text-align: center; animation: fade-up .35s var(--ease); }
 .empty-state .big { font-size: 36px; margin-bottom: 6px; }
 .empty-state p { margin: 0 0 12px; }
+.empty-state .empty-title { font-size: 17px; margin: 0 0 8px; }
 
 /* skeleton while loading */
 .skeleton { border-radius: var(--radius); height: 110px; background: linear-gradient(90deg, #f1ebe0 0%, #f9f5ee 50%, #f1ebe0 100%); background-size: 200% 100%; animation: shimmer 1.2s infinite linear; }
@@ -573,7 +574,7 @@ main { animation: page-in .45s var(--ease); }
 .map-loading { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; color: var(--muted); font-weight: 600; text-align: center; padding: 20px; }
 .map-loading .spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--brand); animation: spin .8s linear infinite; }
 .map-card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; box-shadow: var(--shadow-sm); animation: fade-up .35s var(--ease); }
-.map-card h3 { margin: 0; font-size: 17px; }
+.map-card h2 { margin: 0; font-size: 17px; }
 .map-card p { margin: 6px 0; }
 .map-card-head { display: flex; gap: 12px; align-items: flex-start; }
 .map-card .grow { flex: 1; min-width: 0; }

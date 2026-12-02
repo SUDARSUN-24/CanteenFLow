@@ -1,5 +1,7 @@
 # CanteenFlow
 
+[![Tests](https://github.com/SUDARSUN-24/CanteenFLow/actions/workflows/tests.yml/badge.svg)](https://github.com/SUDARSUN-24/CanteenFLow/actions/workflows/tests.yml)
+
 CanteenFlow is a campus food pre-order and pickup website for **Siam University, Bangkok**.
 Students find a stall, choose available food, check their order and place it for a pickup
 time, so they can collect their food without waiting in a long queue. They pay at the stall.

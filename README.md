@@ -298,4 +298,4 @@ Real student and vendor sign-in, notifications when an order is ready or cancell
 
 This repository is an academic project by Sudasun. It is provided for educational review. No
 permission for commercial use, redistribution, or reuse is granted unless the project owner gives
-written permission.
+written permission. See [LICENSE](LICENSE).

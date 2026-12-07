@@ -13,6 +13,14 @@ time, so they can collect their food without waiting in a long queue. They pay a
 
 **Case study:** https://sudasun.vercel.app/work/canteenflow
 
+| | |
+| --- | --- |
+| **What it is** | Food pre-order and pickup for the Siam University canteens, with a vendor page and a kitchen screen |
+| **Stack** | Node.js and Express, SQLite through libSQL (Turso on the live site), plain HTML, CSS and JavaScript, and a 3D campus map drawn in SVG with no library |
+| **Run it** | `npm install && npm start`, then open http://localhost:3000. See [Run it](#run-it) |
+| **Tests** | `npm test` (82 tests, Node's built-in test runner). They run on GitHub Actions for every push |
+| **What I built** | I built all of it myself: the front end, the back end, the database, the 3D campus map and the tests |
+
 ![Home page: 'Order ahead. Skip the canteen queue.', a search box and a pickup-time filter](Docs/screenshots/home.webp)
 
 ![Vendor page: new orders with pickup times, items and Accept / Reject buttons](Docs/screenshots/vendor.webp)

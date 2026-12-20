@@ -6,6 +6,8 @@
   const list = document.getElementById('stall-list');
   const count = document.getElementById('result-count');
   const notice = document.getElementById('closed-notice');
+  // The list filters as you type, so pressing Enter must not reload the page.
+  document.getElementById('search-form').addEventListener('submit', (e) => e.preventDefault());
 
   // Keep the search in the URL so a filtered list can be shared or reloaded.
   const params = new URLSearchParams(location.search);
